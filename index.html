@@ -1,0 +1,295 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Voica - AI Voice App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.7.1/jszip.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Poppins', 'Segoe UI', Roboto, Arial, sans-serif;
+      background: #0f0f0f;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }.navbar {
+  width: 100%;
+  background: #1c1c1c;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.navbar .title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #fff;
+}
+.navbar .brand {
+  font-size: 18px;
+  font-weight: bold;
+  color: #00c6ff;
+}
+
+.container {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 30px;
+}
+
+.card {
+  background: #1a1a1a;
+  border-radius: 14px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+  padding: 25px;
+  width: 100%;
+  max-width: 700px;
+  animation: fadeIn 0.8s ease-in-out;
+}
+
+.card h2 {
+  font-size: 22px;
+  margin-bottom: 15px;
+}
+
+.speaker {
+  margin-bottom: 20px;
+  padding: 15px;
+  background: #262626;
+  border-radius: 10px;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,0.3);
+}
+
+.speaker textarea {
+  width: 100%;
+  height: 120px;
+  padding: 14px;
+  border-radius: 10px;
+  border: none;
+  resize: none;
+  font-size: 16px;
+  line-height: 1.6;
+  outline: none;
+  background: #1c1c1c;
+  color: white;
+  margin-top: 10px;
+}
+.speaker textarea::placeholder { color: #999; font-style: italic; }
+
+.speaker select {
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+  border-radius: 10px;
+  border: none;
+  background: #1c1c1c;
+  color: white;
+}
+
+.add-btn, button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 12px;
+  font-size: 16px;
+  border-radius: 10px;
+  border: none;
+  outline: none;
+  transition: all 0.3s ease;
+}
+
+.add-btn {
+  background: #2b2b2b;
+  color: #bbb;
+  cursor: pointer;
+}
+.add-btn:hover {
+  background: #3a3a3a;
+}
+
+button.generate {
+  background: linear-gradient(90deg, #00c6ff, #6a11cb);
+  color: white;
+  cursor: pointer;
+  font-weight: bold;
+}
+button.generate:hover {
+  transform: scale(1.02);
+  box-shadow: 0 4px 12px rgba(106,17,203,0.4);
+}
+
+.download-btn {
+  background: linear-gradient(90deg, #6a11cb, #00c6ff);
+  display: none;
+}
+
+audio {
+  margin-top: 20px;
+  width: 100%;
+}
+
+@keyframes fadeIn {
+  from {opacity:0; transform: translateY(20px);}
+  to {opacity:1; transform: translateY(0);}
+}
+
+  </style>
+</head>
+<body>
+  <div class="navbar">
+    <div class="title">Text to Speech</div>
+    <div class="brand">Voica</div>
+  </div>  <div class="container">
+    <div class="card">
+      <h2>Generate Multi-Speaker Voice</h2><div id="speakers"></div>
+
+  <button class="add-btn" onclick="addSpeaker()">+ Add Speaker</button>
+  <button class="generate" onclick="generateVoices()">Generate Voice</button>
+  <audio id="audioPlayer" controls></audio>
+  <button class="download-btn" id="downloadZip">Download All (ZIP)</button>
+</div>
+
+  </div>  <script>
+    const MAX_WORDS = 250;
+    const speakersDiv = document.getElementById("speakers");
+    const downloadZipBtn = document.getElementById("downloadZip");
+
+    const voices = [
+      { id: "21m00Tcm4TlvDq8ikWAM", name: "Rachel (Female)" },
+      { id: "XrExE9yKIg1WjnnlVkGX", name: "Matilda (Female)" },
+      { id: "DKfKzHbGIi7qsCsZWN8G", name: "Erin (Female)" },
+      { id: "ZF6FPAbjXT4488VcRRnw", name: "Amelia (Female)" },
+      { id: "AZnzlk1XvdvUeBnXmlld", name: "Bella (Female)" },
+      { id: "pNInz6obpgDQGcFmaJgB", name: "Adam (Male)" },
+      { id: "TxGEqnHWrfWFTfGW9XjX", name: "Josh (Male)" },
+      { id: "ScZQf6C8aVzMf60NZQVk", name: "Jordan (Male)" },
+      { id: "iiidtqDt9FBdT1vfBluA", name: "Bill L. Oxley (Male)" },
+      { id: "izsIatBES1BgADHeRGf6", name: "Aaron (Male)" }
+    ];
+
+    function addSpeaker() {
+      const speakerDiv = document.createElement("div");
+      speakerDiv.classList.add("speaker");
+
+      const select = document.createElement("select");
+      voices.forEach(v => {
+        const option = document.createElement("option");
+        option.value = v.id;
+        option.textContent = v.name;
+        select.appendChild(option);
+      });
+
+      const textarea = document.createElement("textarea");
+      textarea.placeholder = "Enter text for this speaker...";
+
+      const counter = document.createElement("p");
+      counter.style.fontSize = "13px";
+      counter.style.color = "#bbb";
+      counter.textContent = `Words: 0 / ${MAX_WORDS}`;
+
+      textarea.addEventListener("input", () => {
+        const words = textarea.value.trim().split(/\s+/).filter(w => w.length > 0);
+        counter.textContent = `Words: ${words.length} / ${MAX_WORDS}`;
+        counter.style.color = words.length > MAX_WORDS ? "red" : "#bbb";
+      });
+
+      speakerDiv.appendChild(select);
+      speakerDiv.appendChild(textarea);
+      speakerDiv.appendChild(counter);
+
+      speakersDiv.appendChild(speakerDiv);
+    }
+
+    async function generateVoices() {
+      const blocks = document.querySelectorAll(".speaker");
+      if (blocks.length === 0) {
+        alert("⚠️ Please add at least one speaker");
+        return;
+      }
+
+      let playlist = [];
+      let zip = new JSZip();
+      let index = 1;
+
+      for (let block of blocks) {
+        const voiceId = block.querySelector("select").value;
+        const text = block.querySelector("textarea").value.trim();
+        const words = text.split(/\s+/).filter(w => w.length > 0);
+
+        if (!text) {
+          alert("⚠️ One of the speakers has empty text");
+          return;
+        }
+        if (words.length > MAX_WORDS) {
+          alert(`❌ One of the speakers exceeded ${MAX_WORDS} words`);
+          return;
+        }
+
+        const apiKey = "sk_0a4fc46b59268f673fede3100ae2b724ef9b82d263065e87"; // Replace with your ElevenLabs API key
+
+        try {
+          const response = await fetch(
+            `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
+            {
+              method: "POST",
+              headers: {
+                "Accept": "audio/mpeg",
+                "Content-Type": "application/json",
+                "xi-api-key": apiKey,
+              },
+              body: JSON.stringify({ text })
+            }
+          );
+
+          if (!response.ok) throw new Error("API Error");
+
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
+          playlist.push(url);
+
+          zip.file(`speaker${index}.mp3`, blob);
+          index++;
+        } catch (err) {
+          console.error(err);
+          alert("❌ Error generating one of the voices. Skipping...");
+        }
+      }
+
+      if (playlist.length === 0) {
+        alert("❌ No voices generated");
+        return;
+      }
+
+      // Play sequentially
+      const audioPlayer = document.getElementById("audioPlayer");
+      let playIndex = 0;
+
+      function playNext() {
+        if (playIndex < playlist.length) {
+          audioPlayer.src = playlist[playIndex];
+          audioPlayer.play();
+          playIndex++;
+        }
+      }
+
+      audioPlayer.onended = playNext;
+      playNext();
+
+      // Enable ZIP download
+      downloadZipBtn.style.display = "block";
+      downloadZipBtn.onclick = async () => {
+        const content = await zip.generateAsync({ type: "blob" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(content);
+        a.download = "voica-voices.zip";
+        a.click();
+      };
+    }
+
+    // Add the first speaker by default
+    addSpeaker();
+  </script></body>
+</html>
